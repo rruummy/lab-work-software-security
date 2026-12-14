@@ -23,13 +23,13 @@ export function servePublicFiles () {
   }
 
   function verify (file: string, res: Response, next: NextFunction) {
-    if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
-
-      challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
-      verifySuccessfulPoisonNullByteExploit(file)
-
-      res.sendFile(path.resolve('ftp/', file))
+    const cleanName = security.cutOffPoisonNullByte(file)
+    if (cleanName !== file || cleanName.includes('..') || cleanName.includes('\\')) {
+      res.status(403)
+      return next(new Error('Invalid file name!'))
+    }
+    if (endsWithAllowlistedFileType(cleanName) || cleanName === 'incident-support.kdbx') {
+      res.sendFile(cleanName, { root: path.resolve('ftp') })
     } else {
       res.status(403)
       next(new Error('Only .md and .pdf files are allowed!'))
